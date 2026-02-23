@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Impostor Word Game - Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at top right, #2e1065, #0f172a);
+            min-height: 100vh;
+            color: white;
+            overflow-x: hidden;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 28px;
+        }
+
+        .btn-gradient {
+            background: linear-gradient(135deg, #818cf8 0%, #c084fc 100%);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-gradient:hover {
+            transform: translateY(-3px) scale(1.02);
+            box-shadow: 0 15px 30px -10px rgba(168, 85, 247, 0.6);
+        }
+
+        .btn-outline {
+            border: 2px solid rgba(129, 140, 248, 0.3);
+            transition: all 0.2s;
+        }
+
+        .btn-outline.active {
+            border-color: #818cf8;
+            background: rgba(129, 140, 248, 0.2);
+        }
+
+        .pulse-anim {
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+    </style>
+</head>
+<body class="p-4 flex items-center justify-center">
+
+    <div id="game-container" class="w-full max-w-md glass-card p-8 shadow-2xl transition-all duration-500">
+        <!-- Setup Screen -->
+        <div id="setup-screen" class="space-y-8">
+            <div class="text-center space-y-2">
+                <div class="inline-block p-3 bg-indigo-500/20 rounded-2xl mb-2">
+                    <span class="text-4xl">🕵️‍♂️</span>
+                </div>
+                <h1 class="text-4xl font-extrabold tracking-tighter bg-clip-text text-transparent bg-gradient-to-r from-indigo-300 to-purple-300">
+                    IMPOSTOR
+                </h1>
+                <p class="text-slate-400 text-sm">Game kata rahasia dan tipu daya</p>
+            </div>
+
+            <!-- Player Selection -->
+            <div class="space-y-4">
+                <label class="block text-xs font-bold uppercase tracking-widest text-indigo-300">Jumlah Pemain</label>
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="setPlayers(2)" id="btn-2" class="btn-outline p-3 rounded-xl font-bold">2</button>
+                    <button onclick="setPlayers(3)" id="btn-3" class="btn-outline p-3 rounded-xl font-bold active">3</button>
+                    <button onclick="setPlayers(4)" id="btn-4" class="btn-outline p-3 rounded-xl font-bold">4</button>
+                    <button onclick="setPlayers(5)" id="btn-5" class="btn-outline p-3 rounded-xl font-bold">5</button>
+                </div>
+            </div>
+
+            <!-- Mode Selection -->
+            <div class="space-y-4">
+                <label class="block text-xs font-bold uppercase tracking-widest text-purple-300">Mode Impostor</label>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="setMode('logic')" id="mode-logic" class="btn-outline p-3 rounded-xl text-sm font-semibold active">Kata Mirip</button>
+                    <button onclick="setMode('blank')" id="mode-blank" class="btn-outline p-3 rounded-xl text-sm font-semibold">Blank (Kosong)</button>
+                </div>
+                <p id="mode-desc" class="text-[10px] text-slate-500 text-center italic">Impostor dapet kata yang mirip sama warga.</p>
+            </div>
+
+            <button onclick="startGame()" class="w-full btn-gradient py-5 rounded-2xl font-black text-lg tracking-widest uppercase shadow-lg">
+                MULAI GAME
+            </button>
+        </div>
+
+        <!-- Reveal Screen -->
+        <div id="reveal-screen" class="hidden space-y-8 text-center animate-in fade-in duration-500">
+            <div class="space-y-1">
+                <span class="text-xs font-bold text-indigo-400 uppercase tracking-widest">Sekarang Giliran</span>
+                <h2 class="text-4xl font-black">Pemain #<span id="current-player-num">1</span></h2>
+            </div>
+            
+            <div class="relative group">
+                <div id="word-box" class="hidden flex flex-col items-center justify-center h-48 bg-white/5 rounded-3xl border-2 border-indigo-500/50 shadow-inner">
+                    <span class="text-xs uppercase text-slate-400 mb-2">Kata Rahasiamu:</span>
+                    <span id="secret-word" class="text-4xl font-black text-white uppercase tracking-tighter">KATA</span>
+                </div>
+
+                <div id="hidden-box" class="flex items-center justify-center h-48 bg-slate-800/40 rounded-3xl border-2 border-slate-700/50 border-dashed">
+                    <div class="text-center space-y-2 pulse-anim">
+                        <span class="block text-3xl">🔒</span>
+                        <span class="text-slate-500 text-sm font-medium italic">Tahan tombol di bawah</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-3 pt-4">
+                <button id="toggle-word-btn" 
+                    onmousedown="showWord()" onmouseup="hideWord()" 
+                    ontouchstart="showWord()" ontouchend="hideWord()" 
+                    class="w-full bg-indigo-600/20 border-2 border-indigo-500/40 py-5 rounded-2xl font-bold hover:bg-indigo-500/30 active:scale-95 transition-all outline-none">
+                    LIHAT KATA RAHASIA
+                </button>
+
+                <button id="next-player-btn" onclick="nextPlayer()" class="hidden w-full btn-gradient py-5 rounded-2xl font-bold shadow-xl animate-bounce">
+                    PEMAIN BERIKUTNYA →
+                </button>
+            </div>
+        </div>
+
+        <!-- Discussion Screen -->
+        <div id="play-screen" class="hidden space-y-6 text-center">
+            <div class="space-y-4 py-8">
+                <div class="text-6xl animate-bounce">🗣️</div>
+                <h2 class="text-3xl font-black tracking-tight">Waktunya Diskusi!</h2>
+                <div class="h-1 w-24 bg-gradient-to-r from-indigo-500 to-purple-500 mx-auto rounded-full"></div>
+            </div>
+
+            <div class="space-y-4">
+                <p class="text-slate-300 text-sm leading-relaxed px-4">
+                    Berikan deskripsi <span class="text-indigo-300 font-bold">1-3 kata</span> tentang apa yang kamu lihat. Jangan terlalu jelas!
+                </p>
+                
+                <div class="bg-white/5 p-5 rounded-2xl border border-white/10 text-left space-y-3">
+                    <div class="flex items-start gap-3">
+                        <span class="text-indigo-400 font-bold">1.</span>
+                        <p class="text-xs text-slate-400">Deskripsikan kata rahasiamu secara bergiliran.</p>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="text-indigo-400 font-bold">2.</span>
+                        <p class="text-xs text-slate-400">Tunjuk 1 orang yang menurutmu adalah Impostor.</p>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <span class="text-indigo-400 font-bold">3.</span>
+                        <p class="text-xs text-slate-400">Jika Impostor tertangkap, dia kalah (kecuali dia bisa menebak kata warga).</p>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="w-full py-4 rounded-xl font-bold text-slate-400 hover:text-white transition-colors">
+                KEMBALI KE MENU
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const themes = [
+            // Tema Awal
+            { normal: "Kucing", impostor: "Harimau" },
+            { normal: "Kopi", impostor: "Teh" },
+            { normal: "Pantai", impostor: "Gunung" },
+            { normal: "Sepak Bola", impostor: "Basket" },
+            { normal: "Pizza", impostor: "Burger" },
+            { normal: "Smartphone", impostor: "Laptop" },
+            { normal: "Gitar", impostor: "Piano" },
+            { normal: "Dokter", impostor: "Suster" },
+            { normal: "Pesawat", impostor: "Kereta" },
+            { normal: "Hujan", impostor: "Salju" },
+            { normal: "TikTok", impostor: "Instagram" },
+            { normal: "Nasi Goreng", impostor: "Mie Goreng" },
+            { normal: "Susu", impostor: "Yogurt" },
+            { normal: "Bioskop", impostor: "Netflix" },
+            { normal: "Buku", impostor: "Majalah" },
+            { normal: "Sepatu", impostor: "Sandal" },
+            { normal: "Bulan", impostor: "Matahari" },
+            { normal: "Es Krim", impostor: "Puding" },
+
+            // Tambahan 50 Tema Baru
+            { normal: "Batman", impostor: "Superman" },
+            { normal: "Cokelat", impostor: "Permen" },
+            { normal: "Dapur", impostor: "Kamar Mandi" },
+            { normal: "Emas", impostor: "Perak" },
+            { normal: "Facebook", impostor: "Twitter" },
+            { normal: "Garam", impostor: "Gula" },
+            { normal: "Hantu", impostor: "Monster" },
+            { normal: "Ikan", impostor: "Cumi-cumi" },
+            { normal: "Jaket", impostor: "Sweater" },
+            { normal: "Kacamata", impostor: "Lensa Kontak" },
+            { normal: "Lampu", impostor: "Lilin" },
+            { normal: "Mobil", impostor: "Motor" },
+            { normal: "Nyamuk", impostor: "Lalat" },
+            { normal: "Obat", impostor: "Vitamin" },
+            { normal: "Parfum", impostor: "Deodoran" },
+            { normal: "Roti", impostor: "Donat" },
+            { normal: "Sate", impostor: "Bakso" },
+            { normal: "Topi", impostor: "Helm" },
+            { normal: "Uang", impostor: "Kartu Kredit" },
+            { normal: "Vila", impostor: "Hotel" },
+            { normal: "Wortel", impostor: "Kentang" },
+            { normal: "Youtube", impostor: "Twitch" },
+            { normal: "Zebra", impostor: "Kuda" },
+            { normal: "Singa", impostor: "Macan" },
+            { normal: "Jeruk", impostor: "Lemon" },
+            { normal: "Apel", impostor: "Pir" },
+            { normal: "Stroberi", impostor: "Ceri" },
+            { normal: "Semangka", impostor: "Melon" },
+            { normal: "Sapi", impostor: "Kambing" },
+            { normal: "Ayam", impostor: "Bebek" },
+            { normal: "Kelinci", impostor: "Hamster" },
+            { normal: "Mata", impostor: "Telinga" },
+            { normal: "Tangan", impostor: "Kaki" },
+            { normal: "Bintang", impostor: "Planet" },
+            { normal: "Kamar", impostor: "Ruang Tamu" },
+            { normal: "Sekolah", impostor: "Kampus" },
+            { normal: "Pasar", impostor: "Mall" },
+            { normal: "Kantor", impostor: "Pabrik" },
+            { normal: "Sawah", impostor: "Kebun" },
+            { normal: "Sungai", impostor: "Danau" },
+            { normal: "Hutan", impostor: "Taman" },
+            { normal: "Gergaji", impostor: "Palu" },
+            { normal: "Sendok", impostor: "Garpu" },
+            { normal: "Piring", impostor: "Mangkuk" },
+            { normal: "Gelas", impostor: "Cangkir" },
+            { normal: "Bantal", impostor: "Guling" },
+            { normal: "Selimut", impostor: "Kasur" },
+            { normal: "Meja", impostor: "Kursi" },
+            { normal: "Pintu", impostor: "Jendela" },
+            { normal: "Atap", impostor: "Lantai" }
+        ];
+
+        let playerCount = 3;
+        let gameMode = 'logic'; // 'logic' or 'blank'
+        let currentPlayerIndex = 0;
+        let roles = [];
+        let currentTheme = {};
+
+        function setPlayers(num) {
+            playerCount = num;
+            for (let i = 2; i <= 5; i++) {
+                document.getElementById(`btn-${i}`).classList.remove('active', 'bg-indigo-500/20', 'border-indigo-500');
+            }
+            document.getElementById(`btn-${num}`).classList.add('active', 'bg-indigo-500/20', 'border-indigo-500');
+        }
+
+        function setMode(mode) {
+            gameMode = mode;
+            document.getElementById('mode-logic').classList.remove('active', 'bg-indigo-500/20', 'border-indigo-500');
+            document.getElementById('mode-blank').classList.remove('active', 'bg-indigo-500/20', 'border-indigo-500');
+            
+            const activeBtn = document.getElementById(`mode-${mode}`);
+            activeBtn.classList.add('active', 'bg-indigo-500/20', 'border-indigo-500');
+            
+            const desc = document.getElementById('mode-desc');
+            desc.innerText = mode === 'logic' 
+                ? "Impostor dapet kata yang mirip sama warga." 
+                : "Impostor nggak dapet kata sama sekali (BLANK).";
+        }
+
+        function startGame() {
+            currentTheme = themes[Math.floor(Math.random() * themes.length)];
+            
+            // Generate roles
+            roles = new Array(playerCount).fill(currentTheme.normal);
+            const impostorIndex = Math.floor(Math.random() * playerCount);
+            
+            // Set Impostor word based on mode
+            roles[impostorIndex] = gameMode === 'logic' ? currentTheme.impostor : "??? (BLANK)";
+
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('reveal-screen').classList.remove('hidden');
+            
+            currentPlayerIndex = 0;
+            updateRevealScreen();
+        }
+
+        function updateRevealScreen() {
+            document.getElementById('current-player-num').innerText = currentPlayerIndex + 1;
+            document.getElementById('secret-word').innerText = roles[currentPlayerIndex];
+            
+            // Perbaikan warna khusus untuk blank
+            if(roles[currentPlayerIndex].includes("BLANK")) {
+                document.getElementById('secret-word').className = "text-3xl font-black text-red-400 uppercase tracking-tighter";
+            } else {
+                document.getElementById('secret-word').className = "text-4xl font-black text-white uppercase tracking-tighter";
+            }
+
+            document.getElementById('next-player-btn').classList.add('hidden');
+            document.getElementById('toggle-word-btn').classList.remove('hidden');
+            hideWord();
+        }
+
+        function showWord() {
+            document.getElementById('word-box').classList.remove('hidden');
+            document.getElementById('hidden-box').classList.add('hidden');
+        }
+
+        function hideWord() {
+            document.getElementById('word-box').classList.add('hidden');
+            document.getElementById('hidden-box').classList.remove('hidden');
+            
+            // Tampilkan tombol next setelah user melihat (dan melepas tombol)
+            // Cek apakah user sedang menekan atau tidak
+            document.getElementById('next-player-btn').classList.remove('hidden');
+        }
+
+        function nextPlayer() {
+            currentPlayerIndex++;
+            if (currentPlayerIndex < playerCount) {
+                updateRevealScreen();
+            } else {
+                showPlayScreen();
+            }
+        }
+
+        function showPlayScreen() {
+            document.getElementById('reveal-screen').classList.add('hidden');
+            document.getElementById('play-screen').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            document.getElementById('play-screen').classList.add('hidden');
+            document.getElementById('setup-screen').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
